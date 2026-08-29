@@ -2977,8 +2977,8 @@ function getAskContextForTimestamp(seconds) {
       closestIdx = i;
     }
   });
-  const startIdx = Math.max(0, closestIdx - 3);
-  const endIdx = Math.min(grouped.length, closestIdx + 4);
+  const startIdx = Math.max(0, closestIdx - 10);
+  const endIdx = Math.min(grouped.length, closestIdx + 10);
   const slice = grouped.slice(startIdx, endIdx);
   return slice
     .map((s) => {
