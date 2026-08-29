@@ -1536,6 +1536,136 @@ body {
 }
 
 /* ============================================================
+   ASK ABOUT THIS MOMENT — timestamp-aware Q&A
+   ============================================================ */
+.ask-context-bar {
+  flex-shrink: 0;
+  padding: 14px 20px 16px;
+  background: var(--surface);
+  border-top: 1px solid var(--border);
+  box-shadow: 0 -4px 16px rgba(90, 80, 60, 0.06);
+}
+
+.ask-context-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.ask-context-title {
+  font: 600 12px/1.4 var(--font-body);
+  color: var(--text);
+  letter-spacing: -0.1px;
+}
+
+.ask-context-timestamp {
+  font: 600 11px/1 var(--font-mono);
+  color: var(--accent);
+  background: var(--accent-dim);
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+}
+
+.ask-context-input-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ask-context-input-row input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  color: var(--text);
+  font: 13px/1.4 var(--font-body);
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.ask-context-input-row input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-dim);
+  background: var(--surface);
+}
+
+.ask-context-input-row input::placeholder {
+  color: var(--text-muted);
+}
+
+.ask-context-input-row button {
+  flex-shrink: 0;
+  padding: 9px 18px;
+  border: none;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: #fff;
+  font: 600 13px/1 var(--font-body);
+  cursor: pointer;
+  transition: background 0.18s ease, transform 0.1s ease;
+  box-shadow: 0 2px 8px rgba(200, 103, 79, 0.3);
+}
+
+.ask-context-input-row button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  transform: translateY(-1px);
+}
+
+.ask-context-input-row button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none;
+}
+
+.ask-context-status {
+  margin-top: 10px;
+  font: 12px/1.5 var(--font-body);
+  color: var(--text-muted);
+}
+
+.ask-context-status.error {
+  color: var(--accent);
+}
+
+.ask-context-answer {
+  margin-top: 12px;
+  padding: 14px 16px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  font: 13.5px/1.65 var(--font-reading);
+  color: var(--text);
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.ask-context-answer .ask-answer-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.ask-context-answer .ask-copy-btn {
+  font: 600 11px/1 var(--font-body);
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.ask-context-answer .ask-copy-btn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* ============================================================
    FONT SCALE — text-only scaling via --ytd-font-scale
    ============================================================ */
 body {
@@ -1649,5 +1779,20 @@ body {
   font-size: calc(26px * var(--ytd-font-scale, 1));
 }
 .welcome-desc {
+  font-size: calc(13.5px * var(--ytd-font-scale, 1));
+}
+.ask-context-title {
+  font-size: calc(12px * var(--ytd-font-scale, 1));
+}
+.ask-context-timestamp {
+  font-size: calc(11px * var(--ytd-font-scale, 1));
+}
+.ask-context-input-row input {
+  font-size: calc(13px * var(--ytd-font-scale, 1));
+}
+.ask-context-input-row button {
+  font-size: calc(13px * var(--ytd-font-scale, 1));
+}
+.ask-context-answer {
   font-size: calc(13.5px * var(--ytd-font-scale, 1));
 }

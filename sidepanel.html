@@ -308,6 +308,26 @@
       </div>
     </div>
 
+    <!-- Ask about this moment — timestamp-aware Q&A with nearby context -->
+    <div class="ask-context-bar" id="askContextBar" style="display: none">
+      <div class="ask-context-header">
+        <span class="ask-context-title">Ask about this moment</span>
+        <span class="ask-context-timestamp" id="askContextTimestamp">--:--</span>
+      </div>
+      <div class="ask-context-input-row">
+        <input
+          id="askContextInput"
+          type="text"
+          placeholder="输入知识点或问题，例如：什么是 RAG？"
+          aria-label="Ask about current timestamp"
+          autocomplete="off"
+        />
+        <button id="askContextBtn" type="button">Ask</button>
+      </div>
+      <div class="ask-context-status" id="askContextStatus" style="display: none"></div>
+      <div class="ask-context-answer" id="askContextAnswer" style="display: none"></div>
+    </div>
+
     <!-- Auto-scroll follow button — appears when user scrolls away from playback position -->
     <button
       class="follow-playback-btn"

@@ -382,6 +382,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return true;
   }
 
+  if (message.action === "askContext") {
+    handleAskContext(
+      message.question,
+      message.context,
+      message.videoTitle,
+      message.timestamp,
+      message.timestampFormatted,
+    )
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
   if (message.action === "saveNote") {
     // Save a note at the current timestamp, or save exact selected transcript
     // text when the side panel supplies it.
@@ -1496,6 +1509,74 @@ async function handleExplainSelection(
 }
 
 // ============================================================
+// CONTEXT Q&A — Answer user question with nearby transcript context
+// ============================================================
+async function handleAskContext(
+  question,
+  context,
+  videoTitle,
+  timestamp,
+  timestampFormatted,
+) {
+  try {
+    const settings = await getSettings();
+    if (!settings.aiApiKey) {
+      return {
+        success: false,
+        error: "NO_AI_KEY",
+        message: "DeepSeek API key not configured.",
+      };
+    }
+    const cleanQuestion = String(question || "").trim().slice(0, 2000);
+    if (!cleanQuestion) {
+      return { success: false, error: "Please enter a question." };
+    }
+    const cleanContext = String(context || "").trim().slice(0, 8000) || "(no transcript context available)";
+    const cleanTitle = String(videoTitle || "Unknown").slice(0, 500);
+    const ts = Number.isFinite(Number(timestamp)) ? Math.floor(Number(timestamp)) : 0;
+    const tsFormatted = String(timestampFormatted || `${Math.floor(ts / 60)}:${String(ts % 60).padStart(2, "0")}`);
+
+    const systemPrompt = `You are a helpful learning assistant for a YouTube video titled "${cleanTitle}". The user is watching at ${tsFormatted} (${ts}s) and asks about a concept at that moment.
+
+Use the provided transcript context (nearby segments) to:
+1. Explain the concept's meaning in this video's specific context
+2. Provide necessary background knowledge (assume smart tech/product audience)
+3. Explain how it is applied or discussed in the video at this moment
+Be concise but thorough. If the context does not contain the concept, use general knowledge but clarify it is not directly mentioned at this timestamp. Answer in the same language as the user's question (if question is Chinese, answer in Chinese; otherwise English). No markdown fences, just natural paragraphs.`;
+
+    const userPrompt = `Video: ${cleanTitle}
+Timestamp: ${tsFormatted} (${ts}s)
+Context (transcript near this time):
+${cleanContext}
+
+User question: ${cleanQuestion}
+
+Provide answer with clear paragraphs. Use simple dashes for bullets if needed.`;
+
+    debugLog("[YouTube Digest] Ask context at", tsFormatted, cleanQuestion.slice(0, 80));
+    const { text: answer } = await requestAiCompletion({
+      maxTokens: 1200,
+      temperature: 0.4,
+      messages: [
+        { role: "system", content: systemPrompt },
+        { role: "user", content: userPrompt },
+      ],
+    });
+
+    return { success: true, answer: answer.trim() };
+  } catch (error) {
+    console.error("Ask context error:", error);
+    if (error.status === 401) {
+      return { success: false, error: "INVALID_AI_KEY", message: "DeepSeek rejected the API key." };
+    }
+    if (error.status === 429) {
+      return { success: false, error: "RATE_LIMITED", message: "DeepSeek rate-limited. Try again." };
+    }
+    return { success: false, error: error.message || "Failed to answer." };
+  }
+}
+
+// ============================================================
 // TRANSLATION — Translate transcript batches into Simplified Chinese
 // ============================================================
 // Uses a low temperature for consistent, natural translations.
@@ -1722,6 +1803,7 @@ globalThis.__YTD_TRANSLATION_TESTING__ = {
   normalizeTranslatedSegmentBatch,
   handleSaveNote,
   handleTranslateContent,
+  handleAskContext,
   closePanelForTab,
   updatePanelForTab,
 };

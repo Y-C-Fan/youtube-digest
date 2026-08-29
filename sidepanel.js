@@ -437,6 +437,19 @@ function setupEventListeners() {
       handleFontScaleChange(button.dataset.scale);
     });
   });
+  // Ask about this moment — timestamp-aware Q&A
+  document.getElementById("askContextBtn")?.addEventListener("click", () => {
+    void handleAskContextSubmit();
+  });
+  document.getElementById("askContextInput")?.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      void handleAskContextSubmit();
+    }
+  });
+  document.getElementById("askContextInput")?.addEventListener("focus", () => {
+    void updateAskTimestampDisplay();
+  });
   setupTranscriptSearch();
 
   // pagehide also covers closing the side panel without a tab change.
@@ -1409,9 +1422,13 @@ function showState(state) {
     state === "results" ? "flex" : "none";
   document.getElementById("transcriptModeControl").style.display =
     state === "results" ? "inline-flex" : "none";
+  const askBar = document.getElementById("askContextBar");
+  if (askBar) askBar.style.display = state === "results" ? "block" : "none";
 
   if (state !== "results") {
     stopPlaybackTracking();
+  } else {
+    void updateAskTimestampDisplay();
   }
 }
 
@@ -2944,6 +2961,126 @@ function setTranslatingSpinner(show) {
   if (spinner) spinner.classList.toggle("visible", isTranslating);
 }
 
+// ============================================================
+// ASK ABOUT THIS MOMENT — timestamp-aware Q&A
+// ============================================================
+function getAskContextForTimestamp(seconds) {
+  if (!currentTranscript || !currentTranscript.length) return "";
+  const grouped = groupTranscriptEntries(currentTranscript);
+  if (!grouped.length) return "";
+  let closestIdx = 0;
+  let minDiff = Infinity;
+  grouped.forEach((g, i) => {
+    const diff = Math.abs((g.start || 0) - seconds);
+    if (diff < minDiff) {
+      minDiff = diff;
+      closestIdx = i;
+    }
+  });
+  const startIdx = Math.max(0, closestIdx - 3);
+  const endIdx = Math.min(grouped.length, closestIdx + 4);
+  const slice = grouped.slice(startIdx, endIdx);
+  return slice
+    .map((s) => {
+      const mins = Math.floor((s.start || 0) / 60);
+      const secs = Math.floor((s.start || 0) % 60);
+      const ts = `${mins}:${String(secs).padStart(2, "0")}`;
+      return `[${ts}] ${s.text}`;
+    })
+    .join("\n");
+}
+
+async function getCurrentAskTimestamp() {
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "relayToContent",
+      payload: { action: "getCurrentTime" },
+    });
+    const t = result?.response?.currentTime;
+    if (Number.isFinite(Number(t))) return Math.floor(Number(t));
+  } catch (e) {}
+  // Fallback: use transcript position or 0
+  const fallback = Number(currentTranscript?.[0]?.start) || 0;
+  return Math.floor(fallback);
+}
+
+async function updateAskTimestampDisplay() {
+  const el = document.getElementById("askContextTimestamp");
+  if (!el) return;
+  const seconds = await getCurrentAskTimestamp();
+  const formatted = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  el.textContent = formatted;
+}
+
+async function handleAskContextSubmit() {
+  const input = document.getElementById("askContextInput");
+  const btn = document.getElementById("askContextBtn");
+  const status = document.getElementById("askContextStatus");
+  const answerEl = document.getElementById("askContextAnswer");
+  if (!input || !btn || !status || !answerEl) return;
+
+  const question = input.value.trim();
+  if (!question) {
+    status.textContent = "请输入问题，例如：什么是 RAG？";
+    status.className = "ask-context-status error";
+    status.style.display = "block";
+    return;
+  }
+  if (!currentTranscript) {
+    status.textContent = "请先加载字幕";
+    status.className = "ask-context-status error";
+    status.style.display = "block";
+    return;
+  }
+
+  btn.disabled = true;
+  status.textContent = "思考中... 已带上当前时间点附近的字幕上下文";
+  status.className = "ask-context-status";
+  status.style.display = "block";
+  answerEl.style.display = "none";
+
+  try {
+    const seconds = await getCurrentAskTimestamp();
+    const context = getAskContextForTimestamp(seconds);
+    const formatted = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+    const tsEl = document.getElementById("askContextTimestamp");
+    if (tsEl) tsEl.textContent = formatted;
+
+    const result = await chrome.runtime.sendMessage({
+      action: "askContext",
+      question,
+      context,
+      videoTitle: currentVideoTitle,
+      timestamp: seconds,
+      timestampFormatted: formatted,
+    });
+
+    if (result?.success) {
+      status.style.display = "none";
+      const safeAnswer = escapeHtml(result.answer || "");
+      answerEl.innerHTML = `<div>${safeAnswer.replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</div><div class="ask-answer-actions"><button class="ask-copy-btn" type="button">Copy</button></div>`;
+      const copyBtn = answerEl.querySelector(".ask-copy-btn");
+      copyBtn?.addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(result.answer || "");
+          copyBtn.textContent = "Copied";
+          setTimeout(() => (copyBtn.textContent = "Copy"), 1500);
+        } catch (e) {}
+      });
+      answerEl.style.display = "block";
+      answerEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    } else {
+      status.textContent = result?.error || result?.message || "回答失败，请重试";
+      status.className = "ask-context-status error";
+    }
+  } catch (e) {
+    status.textContent = e.message || "请求失败";
+    status.className = "ask-context-status error";
+  } finally {
+    btn.disabled = false;
+  }
+}
+
 // Pure helpers are exposed for the repository's Node tests. The extension does
 // not read this object at runtime.
 globalThis.__YTD_TRANSCRIPT_TESTING__ = {
@@ -2960,6 +3097,7 @@ globalThis.__YTD_TRANSCRIPT_TESTING__ = {
   saveFontScale,
   normalizeFontScale,
   applyFontScale,
+  getAskContextForTimestamp,
   getNavigationUrl,
   renderSubtitleInlineMarkup,
   renderTranscriptSegmentContent,
