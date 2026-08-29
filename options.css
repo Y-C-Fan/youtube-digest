@@ -341,6 +341,39 @@ button.danger {
   color: var(--danger);
 }
 
+.font-scale-control {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: #fbf8f2;
+}
+
+.font-scale-btn {
+  min-width: 28px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.font-scale-btn:hover {
+  color: var(--accent);
+}
+
+.font-scale-btn.active,
+.font-scale-btn[aria-pressed="true"] {
+  background: #fff;
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(46, 42, 36, 0.14);
+}
+
 #saveStatus,
 #dataStatus,
 #copyStatus {

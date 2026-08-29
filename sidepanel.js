@@ -29,6 +29,11 @@ let isAnalysisLoading = false; // Track if analysis is in progress
 let youtubeTabId = null; // Store the YouTube tab ID for reliable messaging
 let errorAction = null;
 
+// --- Font scale state ---
+const FONT_SCALE_KEY = "ytd_font_scale";
+const FONT_SCALES = new Set(["100", "115", "130", "150", "175", "200"]);
+let currentFontScale = "100";
+
 // --- Translation state ---
 // The universal language control supports original content, Chinese, and an
 // aligned bilingual view across Transcript, Overview, and Notes.
@@ -253,6 +258,7 @@ function groupTranscriptEntries(entries, limits = TRANSCRIPT_SEGMENT_LIMITS) {
 // ============================================================
 
 document.addEventListener("DOMContentLoaded", async () => {
+  await loadFontScale();
   setTranscriptModeButtons("original");
   setupEventListeners();
   await evictOldCacheEntries(20);
@@ -424,6 +430,11 @@ function setupEventListeners() {
   document.querySelectorAll(".transcript-mode-btn").forEach((button) => {
     button.addEventListener("click", () => {
       handleDisplayLanguageModeChange(button.dataset.transcriptMode);
+    });
+  });
+  document.querySelectorAll(".font-scale-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      handleFontScaleChange(button.dataset.scale);
     });
   });
   setupTranscriptSearch();
@@ -2564,6 +2575,50 @@ function setTranscriptModeButtons(mode) {
   });
 }
 
+// ============================================================
+// FONT SCALE — 100 / 115 / 130 / 150
+// ============================================================
+function normalizeFontScale(value) {
+  const normalized = String(value || "100");
+  return FONT_SCALES.has(normalized) ? normalized : "100";
+}
+
+function applyFontScale(scale) {
+  const normalized = normalizeFontScale(scale);
+  currentFontScale = normalized;
+  const factor = Number(normalized) / 100;
+  document.documentElement.style.setProperty("--ytd-font-scale", String(factor));
+  document.querySelectorAll(".font-scale-btn").forEach((button) => {
+    const active = button.dataset.scale === normalized;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+async function loadFontScale() {
+  try {
+    const stored = await chrome.storage.local.get(FONT_SCALE_KEY);
+    const scale = stored?.[FONT_SCALE_KEY];
+    applyFontScale(scale || "100");
+    return currentFontScale;
+  } catch (error) {
+    applyFontScale("100");
+    return "100";
+  }
+}
+
+async function saveFontScale(scale) {
+  const normalized = normalizeFontScale(scale);
+  await chrome.storage.local.set({ [FONT_SCALE_KEY]: normalized });
+}
+
+async function handleFontScaleChange(scale) {
+  const normalized = normalizeFontScale(scale);
+  if (normalized === currentFontScale) return;
+  applyFontScale(normalized);
+  await saveFontScale(normalized);
+}
+
 async function handleDisplayLanguageModeChange(mode) {
   if (!DISPLAY_LANGUAGE_MODES.has(mode)) return;
   if (mode === currentTranscriptMode) return;
@@ -2901,6 +2956,10 @@ globalThis.__YTD_TRANSCRIPT_TESTING__ = {
   saveTranscriptViewState,
   loadDisplayLanguageMode,
   saveDisplayLanguageMode,
+  loadFontScale,
+  saveFontScale,
+  normalizeFontScale,
+  applyFontScale,
   getNavigationUrl,
   renderSubtitleInlineMarkup,
   renderTranscriptSegmentContent,

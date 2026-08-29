@@ -1,5 +1,7 @@
 const YTD_OPTIONS = (() => {
   const LANGUAGE_STORAGE_KEY = "ytd_options_language";
+  const FONT_SCALE_KEY = "ytd_font_scale";
+  const FONT_SCALES = new Set(["100", "115", "130", "150", "175", "200"]);
   const PREVIEW_STORAGE_PREFIX = "youtubeDigestPreview:";
   const SUPPORTED_LANGUAGES = new Set(["en", "zh-CN"]);
 
@@ -27,6 +29,9 @@ const YTD_OPTIONS = (() => {
       privacyNote:
         "When you use AI features, DeepSeek receives the video transcript and relevant video context. Review DeepSeek's terms and pricing before saving.",
       saveSettings: "Save settings",
+      displaySettings: "Display",
+      fontScaleLabel: "Font size",
+      fontScaleHelp: "Adjust text size in the side panel. Icons and layout stay the same.",
       localRemix: "Local remix",
       customizationTitle: "Want to use another AI model?",
       customizationPurpose: "Edit and copy a safe prompt for your coding agent",
@@ -96,6 +101,9 @@ const YTD_OPTIONS = (() => {
       privacyNote:
         "使用 AI 功能时，DeepSeek 会收到视频字幕及相关视频上下文。保存前请查看 DeepSeek 的服务条款和价格。",
       saveSettings: "保存设置",
+      displaySettings: "显示",
+      fontScaleLabel: "字体大小",
+      fontScaleHelp: "调节侧边栏文字大小，图标和布局保持不变。",
       localRemix: "本地改造",
       customizationTitle: "想使用其他 AI 模型？",
       customizationPurpose: "编辑并复制一段可安全交给编程 Agent 的提示词",
@@ -143,6 +151,11 @@ const YTD_OPTIONS = (() => {
 
   function normalizeLanguage(language) {
     return SUPPORTED_LANGUAGES.has(language) ? language : "en";
+  }
+
+  function normalizeFontScale(value) {
+    const normalized = String(value || "100");
+    return FONT_SCALES.has(normalized) ? normalized : "100";
   }
 
   function translate(language, key, params = {}) {
@@ -274,6 +287,26 @@ const YTD_OPTIONS = (() => {
     }
   }
 
+  function updateFontScaleButtonState(buttons, scale) {
+    const normalized = normalizeFontScale(scale);
+    for (const button of buttons) {
+      const active = button.dataset.scale === normalized;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    }
+  }
+
+  async function readFontScale(storage) {
+    const stored = await storage.get(FONT_SCALE_KEY);
+    return normalizeFontScale(stored[FONT_SCALE_KEY]);
+  }
+
+  async function persistFontScale(storage, scale) {
+    const normalized = normalizeFontScale(scale);
+    await storage.set({ [FONT_SCALE_KEY]: normalized });
+    return normalized;
+  }
+
   function updateLocalizedPrompt(textarea, prompt) {
     const selectionStart = textarea.selectionStart;
     const selectionEnd = textarea.selectionEnd;
@@ -358,6 +391,7 @@ const YTD_OPTIONS = (() => {
     const saveStatus = doc.getElementById("saveStatus");
     const dataStatus = doc.getElementById("dataStatus");
     const languageButtons = [...doc.querySelectorAll("[data-language]")];
+    const fontScaleButtons = [...doc.querySelectorAll("[data-scale]")];
     const statusStates = new Map();
     const promptDrafts = createPromptDrafts();
     let currentLanguage = "en";
@@ -436,6 +470,12 @@ const YTD_OPTIONS = (() => {
         applyLanguage(await readPreferredLanguage(storage));
       } catch (_error) {
         applyLanguage("en");
+      }
+      try {
+        const scale = await readFontScale(storage);
+        updateFontScaleButtonState(fontScaleButtons, scale);
+      } catch (_error) {
+        updateFontScaleButtonState(fontScaleButtons, "100");
       }
       await loadSettings();
     }
@@ -520,6 +560,13 @@ const YTD_OPTIONS = (() => {
         await persistPreferredLanguage(storage, language);
       });
     }
+    for (const button of fontScaleButtons) {
+      button.addEventListener("click", async () => {
+        const scale = button.dataset.scale;
+        updateFontScaleButtonState(fontScaleButtons, scale);
+        await persistFontScale(storage, scale);
+      });
+    }
 
     if (doc.readyState === "loading") {
       doc.addEventListener("DOMContentLoaded", loadOptions, { once: true });
@@ -531,14 +578,20 @@ const YTD_OPTIONS = (() => {
   return {
     COPY,
     LANGUAGE_STORAGE_KEY,
+    FONT_SCALE_KEY,
+    FONT_SCALES,
     copyPromptValue,
     createPromptDrafts,
     createStorageAdapter,
     normalizeLanguage,
+    normalizeFontScale,
     persistPreferredLanguage,
     readPreferredLanguage,
+    readFontScale,
+    persistFontScale,
     translate,
     updateLanguageButtonState,
+    updateFontScaleButtonState,
     updateLocalizedPrompt,
     switchPromptDraft,
     initialize,
